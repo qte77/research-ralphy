@@ -31,7 +31,8 @@ Create the environment first. GitHub makes a missing one at the first run, witho
   approved on the PR.
 - Read the patch before anyone applies it. The PR text names the parts to read first and has the apply steps.
 - The run summary has the commits of both inputs. The artifact `candidate` is kept for three days.
-- A run that fails or hits its time limit opens no PR, but its patch is still in the artifact.
+- A run that fails or hits its time limit opens no PR. Its patch is still in the artifact, unless the run ended
+  before or in the "Prepare" step, which refuses a template commit that fails its own `make validate`.
 
 ### Settings
 
