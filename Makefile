@@ -10,12 +10,3 @@ ralph_init_loop:  ## Initialize Ralph loop environment (runs inside ralph/)
 
 ralph_run:  ## Run Ralph loop (runs inside ralph/) - see ralph/Makefile for params
 	$(MAKE) -C ralph ralph_run
-
-ralphy_generate_prd:  ## Generate PRD from feed sources
-	claude -p "$$(cat config/prd-generation-prompt.md)" --max-turns 15 \
-		--max-budget-usd 5 --permission-mode bypassPermissions
-
-ralphy_evolve:  ## Full evolution cycle: generate PRD + run ralph
-	$(MAKE) ralphy_generate_prd
-	$(MAKE) ralph_init_loop
-	$(MAKE) ralph_run

@@ -1,0 +1,9 @@
+{
+  "name": "claude-code-cli-pin",
+  "private": true,
+  "description": "The Claude Code CLI and bats versions that ralphy-weekly.yaml installs; Dependabot bumps them",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.347",
+    "bats": "1.13.0"
+  }
+}
