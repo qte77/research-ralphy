@@ -1,21 +1,49 @@
 # Configuration
 
-## Secrets (weekly workflow)
+## Weekly workflow
 
-`.github/workflows/ralphy-weekly.yaml` needs:
+`.github/workflows/ralphy-weekly.yaml` starts by hand only. It has two jobs:
 
-| Secret | Used by | Notes |
+| Job | Holds | Does |
 | --- | --- | --- |
-| `ANTHROPIC_API_KEY` | "Generate PRD from feeds" and "Run Ralph Loop" steps | Repository secret; billed per API use |
-| `GITHUB_TOKEN` | "Create PR with results" step | Provided by Actions; the workflow grants `contents: write` and `pull-requests: write` |
+| `agent` | the API key, read access | writes a PRD from the public research notes, runs the loop on a copy of the template, packs a patch |
+| `propose` | the write token | judges the patch with the template's scripts, adds it as `upstream/<run id>.patch` and opens a PR |
+
+The PR holds one file that nothing here runs or applies. Both jobs use the template at the commit of the `ralph`
+submodule. The design and its limits are in the template's `docs/research/agentic-ci-hardening.md`.
+
+### Owner setup before the first run
+
+1. Claude Console: a workspace of its own with a spend limit, and a key in it for this repository only. The limits
+   in the workflow are the CLI's own estimates, so the spend limit is the hard bound.
+2. Settings, Environments: create `claude-loop`.
+   - Deployment branches: "Selected branches and tags", with `main` as the only entry.
+   - Required reviewer: the owner. Leave "Prevent self-review" off and turn admin bypass off.
+   - Environment secret `ANTHROPIC_API_KEY` with the key from step 1. Delete a repository secret of that name.
+3. Settings, Actions, General: "Allow GitHub Actions to create and approve pull requests" is on. Without it the
+   run leaves the branch, but no PR.
+
+Create the environment first. GitHub makes a missing one at the first run, without any protection.
+
+### After a run
+
+- The PR is opened with the workflow's own token, so GitHub holds its Actions workflows until they are
+  approved on the PR.
+- Read the patch before anyone applies it. The PR text names the parts to read first and has the apply steps.
+- The run summary has the commits of both inputs. The artifact `candidate` is kept for three days.
+- A run that fails or hits its time limit opens no PR, but its patch is still in the artifact.
+
+### Settings
+
+They are in the `env:` block of the `agent` job: the cost limits, turns per call, tools and timeouts. The number
+of loop iterations is the last argument of the "Run the loop" step. The prompts are `config/prd-generation-prompt.md`
+and `config/loop-instruction.md`.
 
 ## Compound-learning variables
 
-`config/compound.env` is sourced by `.scaffolds/contrib.sh` and by the weekly workflow's loop step. Every
-value can be overridden from the environment. The defaults point at the qte77 Codespace layout, which does
-not exist on a GitHub Actions runner, so set the paths you need in the workflow `env:` or leave them unset.
-As of 2026-11-09 neither the ralph loop nor `config/prd-generation-prompt.md` reads these variables, so
-missing paths don't fail a run.
+`config/compound.env` is sourced by `.scaffolds/contrib.sh`, for local work. The weekly workflow does not read
+it and sets `COMPOUND_ENABLED=false`. Every value can be overridden from the environment. The defaults point at
+the qte77 Codespace layout.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
