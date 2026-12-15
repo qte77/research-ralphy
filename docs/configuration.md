@@ -25,6 +25,16 @@ submodule. The design and its limits are in the template's `docs/research/agenti
 
 Create the environment first. GitHub makes a missing one at the first run, without any protection.
 
+### The first runs
+
+No test has covered the agent job inside the real sandbox. The template's design asks for two steps, under
+"Before the first real run":
+
+1. A run of all five agent steps on a hosted runner with a dummy key and a fake API. This workflow can't do
+   that, and it has not been done yet.
+2. Then one run here, with the two iterations that the workflow has now. Compare the cost in its PR with the
+   Console before another run. Raise the iterations or turn on a schedule only after that.
+
 ### After a run
 
 - The PR is opened with the workflow's own token, so GitHub holds its Actions workflows until they are

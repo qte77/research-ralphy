@@ -78,6 +78,8 @@ jobs:
         env:
           PIN: ${{ steps.pin.outputs.sha }}
         run: |
+          # The job's env block can't use the runner context. Agent code can change this value for the steps
+          # after the loop; they hold no secret, and the propose job trusts nothing from them.
           echo "RALPH_CI_STATE_DIR=$RUNNER_TEMP/state" >> "$GITHUB_ENV"
           {
             echo "- Template commit: \`$PIN\`"
@@ -124,7 +126,8 @@ jobs:
         run: |
           RALPH_INSTRUCTION=$(cat consumer/config/loop-instruction.md)
           export RALPH_INSTRUCTION
-          bash runner/ralph/scripts/ci/agent_job.sh loop read/template 5
+          # Two iterations until the first real run has been checked, see docs/configuration.md.
+          bash runner/ralph/scripts/ci/agent_job.sh loop read/template 2
 
       # Also after a failed step, for diagnosis. A failed agent job never reaches the propose job.
       - name: Pack the patch and the summary
