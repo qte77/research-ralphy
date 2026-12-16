@@ -17,3 +17,17 @@ updates:
         update-types:
           - "minor"
           - "patch"
+  # The template commit that the weekly run uses, for the loop and for its checks.
+  # A bump needs a tier 3 review (the strictest): these scripts hold the key and judge the patch.
+  - package-ecosystem: "gitsubmodule"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  # The Claude Code CLI and bats versions that ralphy-weekly.yaml installs.
+  # A CLI bump needs a tier 3 review, and the template's probes (its design doc, 3.3) again before the next run.
+  - package-ecosystem: "npm"
+    directory: "/.github/claude-code"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7

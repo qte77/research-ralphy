@@ -9,6 +9,7 @@ The format is based on
 
 ### Security
 
+- `ralphy-weekly.yaml` is split into two jobs. The job that runs agent-written code holds the API key, in the `claude-loop` environment, and has no write access. The job with the write token judges the agent's patch with the template's scripts and runs nothing that the agent made. `bypassPermissions`, the piped install script and `git submodule update --remote` are gone; the Claude Code CLI and bats come from a lockfile (Refs #24).
 - `actions/checkout` in `ralphy-weekly.yaml` pinned to a full commit SHA (`@v7` → `3d3c42e5aac5ba805825da76410c181273ba90b1`), matching the repository's Actions policy requiring full-length SHA pins.
 
 ### Fixed
@@ -20,11 +21,15 @@ The format is based on
 
 ### Added
 
+- `config/loop-instruction.md`: the paths and commands that the loop may use when it works on the template.
+- `.github/dependabot.yml` entries for the `ralph` submodule and for the CLI lockfile.
 - `CHANGELOG.md` in Keep a Changelog format (#25).
 - `.github/dependabot.yml` `github-actions` entry (weekly), grouping security updates together and version updates (minor/patch only; majors stay ungrouped for individual review).
 
 ### Changed
 
+- A run opens a PR with one file, `upstream/<run id>.patch`, which nothing in this repo applies. `docs/configuration.md` has the owner setup that the first run needs.
+- `config/prd-generation-prompt.md` uses only files that the workflow checks out, names the allowed paths and states the PRD format. The two cc-meta skills are gone, because a runner has no session data for them.
 - `ralphy-weekly.yaml`: the weekly `schedule` trigger is commented out until the workflow secrets exist; `workflow_dispatch` stays (Refs #24).
 - Claude Code `.claude/settings.json` sets `BASH_MAX_OUTPUT_LENGTH` to `15000` and
   `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` to `50` ([docs](https://code.claude.com/docs/en/env-vars))
@@ -32,3 +37,7 @@ The format is based on
 - README states the ralph-loop template self-improvement intent and
   current status; intent detail moves to `docs/UserStory.md` (#23).
 - README rewritten to the estate doc-structure canon (#22).
+
+### Removed
+
+- `make ralphy_generate_prd` and `make ralphy_evolve`, which ran `claude` with `bypassPermissions`. `gh workflow run ralphy-weekly.yaml` replaces them.
