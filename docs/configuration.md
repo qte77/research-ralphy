@@ -27,11 +27,14 @@ Create the environment first. GitHub makes a missing one at the first run, witho
 
 ### The first runs
 
-No test has covered the agent job inside the real sandbox. The template's design asks for two steps, under
-"Before the first real run":
+The template's design asks for two steps, under "Before the first real run":
 
-1. A run of all five agent steps on a hosted runner with a dummy key and a fake API. This workflow can't do
-   that, and it has not been done yet.
+1. Done on 2026-12-16 in the template repository: a
+   [dry run](https://github.com/qte77/ralph-loop-cc-tdd-wt-vibe-kanban-template/actions/runs/49745219656)
+   of all five agent steps on a hosted runner, in the real sandbox, with a dummy key and a fake API. All its
+   checks passed. It used the same agent scripts as the `ralph` commit here, with this repository's CLI
+   lockfile, PRD prompt and loop instruction.
+   Still untested: the real API, and in `propose` the PR text and the signed commit.
 2. Then one run here, with the two iterations that the workflow has now. Compare the cost in its PR with the
    Console before another run. Raise the iterations or turn on a schedule only after that.
 
