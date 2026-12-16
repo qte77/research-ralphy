@@ -28,6 +28,8 @@ The format is based on
 
 ### Changed
 
+- `AGENTS.md` is the only agent instruction file: the `CLAUDE.md` link to it is removed. Claude Code
+  loads `AGENTS.md` by itself from 2.1.277 on, and from 2.1.281 on in sessions with telemetry off
 - A run opens a PR with one file, `upstream/<run id>.patch`, which nothing in this repo applies. `docs/configuration.md` has the owner setup that the first run needs.
 - `config/prd-generation-prompt.md` uses only files that the workflow checks out, names the allowed paths and states the PRD format. The two cc-meta skills are gone, because a runner has no session data for them.
 - `ralphy-weekly.yaml`: the weekly `schedule` trigger is commented out until the workflow secrets exist; `workflow_dispatch` stays (Refs #24).
