@@ -20,7 +20,7 @@ submodule. The design and its limits are in the template's `docs/research/agenti
    - Deployment branches: "Selected branches and tags", with `main` as the only entry.
    - Required reviewer: the owner. Leave "Prevent self-review" off and turn admin bypass off.
    - Environment secret `ANTHROPIC_API_KEY` with the key from step 1. Delete a repository secret of that name.
-3. Settings, Actions, General: "Allow GitHub Actions to create and approve pull requests" is on. Without it the
+3. Settings, Actions, General: turn on "Allow GitHub Actions to create and approve pull requests". Without it the
    run leaves the branch, but no PR.
 
 Create the environment first. GitHub makes a missing one at the first run, without any protection.
@@ -40,9 +40,15 @@ No test has covered the agent job inside the real sandbox. The template's design
 - The PR is opened with the workflow's own token, so GitHub holds its Actions workflows until they are
   approved on the PR.
 - Read the patch before anyone applies it. The PR text names the parts to read first and has the apply steps.
-- The run summary has the commits of both inputs. The artifact `candidate` is kept for three days.
-- A run that fails or hits its time limit opens no PR. Its patch is still in the artifact, unless the run ended
-  before or in the "Prepare" step, which refuses a template commit that fails its own `make validate`.
+- The run summary has the commits of both inputs. The `ai-agents-research` input is not pinned: each run reads
+  its `main`. The artifact `candidate` is kept for three days.
+- A run in which no story passed can still open a PR. The PR text lists the state of each story.
+- A run that fails, or in which a step hits its own time limit, opens no PR. Its patch is still in the artifact,
+  unless the run ended before or in the "Prepare" step, which refuses a template commit that fails its own
+  `make validate`. GitHub's docs don't say whether a step over its limit counts as failed or as cancelled. In
+  the source of its runner (v2.339.0) it counts as failed.
+- If the `agent` job is cancelled or hits its limit of 180 minutes, there is no PR and no artifact: the steps
+  that pack and upload the patch are skipped after a cancel.
 
 ### Settings
 
