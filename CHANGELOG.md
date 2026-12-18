@@ -22,9 +22,9 @@ The format is based on
 ### Added
 
 - `config/loop-instruction.md`: the paths and commands that the loop may use when it works on the template.
-- `.github/dependabot.yml` entries for the `ralph` submodule and for the CLI lockfile.
+- `.github/dependabot.yml` entries for the `ralph` submodule (monthly) and for the CLI lockfile (weekly).
 - `CHANGELOG.md` in Keep a Changelog format (#25).
-- `.github/dependabot.yml` `github-actions` entry (weekly), grouping security updates together and version updates (minor/patch only; majors stay ungrouped for individual review).
+- `.github/dependabot.yml` `github-actions` entry (monthly), grouping security updates together and version updates (major versions included).
 
 ### Changed
 
