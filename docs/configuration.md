@@ -55,10 +55,12 @@ names and opens the issue `Agent blocked: ralphy-weekly`, or comments on the ope
   code must not name that secret: GitHub's docs don't rule out that the job could then read it.
 - All blockers of this loop share that one issue until it is closed.
 - The note is unverified agent output. Its artifact is public for one day, even when the scan stops the post.
-  After that day a failed `agent-blocked.yaml` run can't be re-run.
+  After that day a re-run of `agent-blocked.yaml` posts nothing, even when it ends green.
 - The scan looks for the listed names only, not for keys.
 - Only the loop can leave a note. The PRD call can only read, and a failed step without a note opens no issue.
-  Neither does a run that was cancelled or hit the job's time limit, even with a note.
+  Neither does a run that was cancelled or hit the time limit during the `agent` job, even with a note.
+- The run number in the issue is that of the `agent-blocked.yaml` run. The blocked run is the weekly run that
+  ended just before it.
 - To test the way from a note to an issue without an API call, start `ralphy-weekly.yaml` with the input `drill`.
   It uses the issue `Agent blocked: ralphy-weekly-drill`. It does not test whether the agent can write the note
   or whether the `agent` job finds it; only a real run shows that.

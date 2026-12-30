@@ -32,7 +32,9 @@ jobs:
           RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
           STARTED: ${{ github.event.workflow_run.run_started_at }}
         run: |
-          # A re-run keeps the artifacts of earlier attempts; those notes were posted then.
+          # Without a start time every artifact would pass the filter below.
+          test -n "$STARTED"
+          # A re-run keeps the artifacts of earlier attempts; those notes were handled then.
           artifact=$(gh api "$RUN/artifacts?name=blocked-note" \
             --jq '[.artifacts[] | select(.expired | not) | select(.created_at >= env.STARTED) | .id] | max // empty')
           if [ -z "$artifact" ]; then
