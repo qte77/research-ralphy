@@ -1,15 +1,22 @@
-# One run of the Ralph loop on the template, in two jobs. Design and limits:
+# One run of the Ralph loop on the template. Design and limits:
 # docs/research/agentic-ci-hardening.md in the template.
 #
 # agent:   holds the API key and runs agent-written code. It has no write access and no other secret.
 # propose: holds the write token and runs nothing that the agent made. It judges the patch with the
 #          template's scripts at the commit that this repository pins, and opens a PR with that one file.
+# escalate: only when the agent left a blocked note. Opens or updates one issue; never sees the API key.
+# drill:   by hand, in place of the agent job. Leaves a fixed note, to test escalate without an API call.
 #
 # Never add `set -x` or `bash -x` to a step of the agent job: the trace would print the key.
 name: Ralphy Weekly Run
 on:
   # Dispatch only. A schedule is the owner's decision, after two or three reviewed runs (Refs #24).
   workflow_dispatch:
+    inputs:
+      drill:
+        description: "Only test the blocked-agent issue: no agent, no API call"
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -19,13 +26,15 @@ concurrency:
 
 jobs:
   agent:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.drill
     runs-on: ubuntu-latest
     timeout-minutes: 180
     # Holds ANTHROPIC_API_KEY. Its settings are the control, see docs/configuration.md.
     environment: claude-loop
     permissions:
       contents: read
+    outputs:
+      blocked: ${{ steps.note.outputs.blocked }}
     cache-mode: none
     env:
       DISABLE_AUTOUPDATER: "1"
@@ -108,7 +117,10 @@ jobs:
           shellcheck --version
 
       - name: Prepare the checkout that the agent works on
-        run: bash runner/ralph/scripts/ci/agent_job.sh prepare read/template
+        run: |
+          bash runner/ralph/scripts/ci/agent_job.sh prepare read/template
+          # Keeps the note out of `git add .`: the propose job would reject a patch that holds it.
+          echo /blocked-note.md >> read/template/.git/info/exclude
 
       - name: Write the PRD
         timeout-minutes: 20
@@ -142,6 +154,58 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 3
+
+      # The note is untrusted and may be wrong: never print it. The escalate job scans it before posting.
+      - name: Look for a blocked note
+        id: note
+        if: ${{ !cancelled() }}
+        run: |
+          note=read/template/blocked-note.md
+          if [ -f "$note" ] && [ ! -L "$note" ] && [ -s "$note" ]; then
+            echo "blocked=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !cancelled() && steps.note.outputs.blocked == 'true' }}
+        with:
+          name: blocked-note
+          path: read/template/blocked-note.md
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  drill:
+    if: github.ref == 'refs/heads/main' && inputs.drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    cache-mode: none
+    steps:
+      - name: Write a fixed note
+        run: echo "Drill, started by hand. No agent ran and nothing is blocked." > blocked-note.md
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: blocked-note
+          path: blocked-note.md
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  escalate:
+    needs: [agent, drill]
+    # Also after a failed agent job, because a blocked run can fail.
+    if: ${{ !cancelled() && (needs.agent.outputs.blocked == 'true' || needs.drill.result == 'success') }}
+    permissions:
+      contents: read
+      issues: write
+    cache-mode: none
+    uses: qte77/.github/.github/workflows/agent-blocked-issue.yml@9b5b41fe203c238a27c04d74c8cc953a92087015  # v0.1.9
+    with:
+      # Fixed here, never from the agent. A drill has its own issue, so it can't hide a real blocker.
+      blocker_key: ${{ inputs.drill && 'ralphy-weekly-drill' || 'ralphy-weekly' }}
+    secrets:
+      private_names: ${{ secrets.PRIVATE_NAMES }}
 
   propose:
     needs: agent
