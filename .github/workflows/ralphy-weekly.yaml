@@ -4,8 +4,9 @@
 # agent:   holds the API key and runs agent-written code. It has no write access and no other secret.
 # propose: holds the write token and runs nothing that the agent made. It judges the patch with the
 #          template's scripts at the commit that this repository pins, and opens a PR with that one file.
-# escalate: only when the agent left a blocked note. Opens or updates one issue; never sees the API key.
-# drill:   by hand, in place of the agent job. Leaves a fixed note, to test escalate without an API call.
+# drill:   by hand, in place of the agent job. Leaves a fixed note, to test the issue without an API call.
+#
+# agent-blocked.yaml turns a blocked note into an issue. Never name its secret PRIVATE_NAMES in this file.
 #
 # Never add `set -x` or `bash -x` to a step of the agent job: the trace would print the key.
 name: Ralphy Weekly Run
@@ -33,8 +34,6 @@ jobs:
     environment: claude-loop
     permissions:
       contents: read
-    outputs:
-      blocked: ${{ steps.note.outputs.blocked }}
     cache-mode: none
     env:
       DISABLE_AUTOUPDATER: "1"
@@ -155,7 +154,7 @@ jobs:
           overwrite: true
           retention-days: 3
 
-      # The note is untrusted and may be wrong: never print it. The escalate job scans it before posting.
+      # The note is untrusted and may be wrong: never print it. agent-blocked.yaml has it scanned before posting.
       - name: Look for a blocked note
         id: note
         if: ${{ !cancelled() }}
@@ -191,21 +190,6 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 1
-
-  escalate:
-    needs: [agent, drill]
-    # Also after a failed agent job, because a blocked run can fail.
-    if: ${{ !cancelled() && (needs.agent.outputs.blocked == 'true' || needs.drill.result == 'success') }}
-    permissions:
-      contents: read
-      issues: write
-    cache-mode: none
-    uses: qte77/.github/.github/workflows/agent-blocked-issue.yml@9b5b41fe203c238a27c04d74c8cc953a92087015  # v0.1.9
-    with:
-      # Fixed here, never from the agent. A drill has its own issue, so it can't hide a real blocker.
-      blocker_key: ${{ inputs.drill && 'ralphy-weekly-drill' || 'ralphy-weekly' }}
-    secrets:
-      private_names: ${{ secrets.PRIVATE_NAMES }}
 
   propose:
     needs: agent

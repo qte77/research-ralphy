@@ -1,0 +1,84 @@
+# Opens or updates one issue when a run of ralphy-weekly.yaml left a blocked note.
+#
+# A workflow of its own, because the secret with the private names must not be named in a file whose job runs
+# agent-written code: GitHub's docs don't rule out that a job's runner gets every secret of its workflow.
+# Never check out or run anything from the triggering run here. Its note is untrusted: never print it.
+name: Agent Blocked
+on:
+  workflow_run:  # zizmor: ignore[dangerous-triggers] no checkout, and nothing from the triggering run is executed
+    workflows: [Ralphy Weekly Run]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  relay:
+    # The branch filter also matches a fork's branch of the same name.
+    if: github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    cache-mode: none
+    outputs:
+      artifact: ${{ steps.find.outputs.artifact }}
+      key: ${{ steps.find.outputs.key }}
+    steps:
+      - name: Look for a note of this run attempt
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+          STARTED: ${{ github.event.workflow_run.run_started_at }}
+        run: |
+          # A re-run keeps the artifacts of earlier attempts; those notes were posted then.
+          artifact=$(gh api "$RUN/artifacts?name=blocked-note" \
+            --jq '[.artifacts[] | select(.expired | not) | select(.created_at >= env.STARTED) | .id] | max // empty')
+          if [ -z "$artifact" ]; then
+            echo "The run left no blocked note."
+            exit 0
+          fi
+          # The job list comes from GitHub, so the agent can't pass a real run off as a drill or the reverse.
+          drill=$(gh api "$RUN/jobs" --jq 'any(.jobs[]; .name == "drill" and .conclusion == "success")')
+          # A drill has its own issue, so it can't hide a real blocker.
+          key=ralphy-weekly
+          if [ "$drill" = true ]; then key=ralphy-weekly-drill; fi
+          echo "artifact=$artifact" >> "$GITHUB_OUTPUT"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      # The shared workflow reads the note from its own run, so it has to be copied to this one.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        if: steps.find.outputs.artifact != ''
+        with:
+          artifact-ids: ${{ steps.find.outputs.artifact }}
+          path: note
+          merge-multiple: true
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Check that the note is a regular file
+        if: steps.find.outputs.artifact != ''
+        run: test -f note/blocked-note.md && test ! -L note/blocked-note.md
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: steps.find.outputs.artifact != ''
+        with:
+          name: blocked-note
+          path: note/blocked-note.md
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  escalate:
+    needs: relay
+    if: needs.relay.outputs.artifact != ''
+    permissions:
+      contents: read
+      issues: write
+    cache-mode: none
+    uses: qte77/.github/.github/workflows/agent-blocked-issue.yml@9b5b41fe203c238a27c04d74c8cc953a92087015  # v0.1.9
+    with:
+      blocker_key: ${{ needs.relay.outputs.key }}
+    secrets:
+      private_names: ${{ secrets.PRIVATE_NAMES }}
