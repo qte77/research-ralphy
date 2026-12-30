@@ -2,15 +2,16 @@
 
 ## Weekly workflow
 
-`.github/workflows/ralphy-weekly.yaml` starts by hand only. It has two jobs:
+`.github/workflows/ralphy-weekly.yaml` starts by hand only. Its jobs:
 
 | Job | Holds | Does |
 | --- | --- | --- |
 | `agent` | the API key, read access | writes a PRD from the public research notes, runs the loop on a copy of the template, packs a patch |
 | `propose` | the write token | judges the patch with the template's scripts, adds it as `upstream/<run id>.patch` and opens a PR |
+| `drill` | nothing | by hand, in place of `agent`: leaves a fixed blocked note, see [Blocked runs](#blocked-runs) |
 
-The PR holds one file that nothing here runs or applies. Both jobs use the template at the commit of the `ralph`
-submodule. The design and its limits are in the template's `docs/research/agentic-ci-hardening.md`.
+The PR holds one file that nothing here runs or applies. `agent` and `propose` use the template at
+the commit of the `ralph` submodule. The design and its limits are in the template's `docs/research/agentic-ci-hardening.md`.
 
 ### Owner setup before the first run
 
@@ -22,6 +23,10 @@ submodule. The design and its limits are in the template's `docs/research/agenti
    - Environment secret `ANTHROPIC_API_KEY` with the key from step 1. Delete a repository secret of that name.
 3. Settings, Actions, General: turn on "Allow GitHub Actions to create and approve pull requests". Without it the
    run leaves the branch, but no PR.
+4. For blocked runs: create the label `agent-blocked`, and a repository secret `PRIVATE_NAMES` with the names that
+   must never be posted, one per line. It has to be a repository secret: neither the job that calls
+   the shared workflow nor the shared workflow itself uses an environment. Without the label or the secret,
+   nothing is posted and `agent-blocked.yaml` fails.
 
 Create the environment first. GitHub makes a missing one at the first run, without any protection.
 
@@ -37,6 +42,28 @@ The template's design asks for two steps, under "Before the first real run":
    Still untested: the real API, and in `propose` the PR text and the signed commit.
 2. Then one run here, with the two iterations that the workflow has now. Compare the cost in its PR with the
    Console before another run. Raise the iterations or turn on a schedule only after that.
+
+### Blocked runs
+
+Nobody can answer the agent during a run. When it needs a person, `config/loop-instruction.md` tells it to write
+`blocked-note.md` in the root of its checkout. When the run ends, `.github/workflows/agent-blocked.yaml`
+copies the note and calls the shared workflow
+[agent-blocked-issue.yml](https://github.com/qte77/.github#agent-blocked-issue), which scans the note for private
+names and opens the issue `Agent blocked: ralphy-weekly`, or comments on the open one.
+
+- That is a workflow of its own because it needs the secret `PRIVATE_NAMES`. The file whose job runs agent-written
+  code must not name that secret: GitHub's docs don't rule out that the job could then read it.
+- All blockers of this loop share that one issue until it is closed.
+- The note is unverified agent output. Its artifact is public for one day, even when the scan stops the post.
+  After that day a re-run of `agent-blocked.yaml` posts nothing, even when it ends green.
+- The scan looks for the listed names only, not for keys.
+- Only the loop can leave a note. The PRD call can only read, and a failed step without a note opens no issue.
+  Neither does a run that was cancelled or hit the time limit during the `agent` job, even with a note.
+- The run number in the issue is that of the `agent-blocked.yaml` run. The blocked run is the weekly run that
+  ended just before it.
+- To test the way from a note to an issue without an API call, start `ralphy-weekly.yaml` with the input `drill`.
+  It uses the issue `Agent blocked: ralphy-weekly-drill`. It does not test whether the agent can write the note
+  or whether the `agent` job finds it; only a real run shows that.
 
 ### After a run
 

@@ -1,15 +1,23 @@
-# One run of the Ralph loop on the template, in two jobs. Design and limits:
+# One run of the Ralph loop on the template. Design and limits:
 # docs/research/agentic-ci-hardening.md in the template.
 #
 # agent:   holds the API key and runs agent-written code. It has no write access and no other secret.
 # propose: holds the write token and runs nothing that the agent made. It judges the patch with the
 #          template's scripts at the commit that this repository pins, and opens a PR with that one file.
+# drill:   by hand, in place of the agent job. Leaves a fixed note, to test the issue without an API call.
+#
+# agent-blocked.yaml turns a blocked note into an issue. Never name its secret PRIVATE_NAMES in this file.
 #
 # Never add `set -x` or `bash -x` to a step of the agent job: the trace would print the key.
 name: Ralphy Weekly Run
 on:
   # Dispatch only. A schedule is the owner's decision, after two or three reviewed runs (Refs #24).
   workflow_dispatch:
+    inputs:
+      drill:
+        description: "Only test the blocked-agent issue: no agent, no API call"
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -19,7 +27,7 @@ concurrency:
 
 jobs:
   agent:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.drill
     runs-on: ubuntu-latest
     timeout-minutes: 180
     # Holds ANTHROPIC_API_KEY. Its settings are the control, see docs/configuration.md.
@@ -108,7 +116,10 @@ jobs:
           shellcheck --version
 
       - name: Prepare the checkout that the agent works on
-        run: bash runner/ralph/scripts/ci/agent_job.sh prepare read/template
+        run: |
+          bash runner/ralph/scripts/ci/agent_job.sh prepare read/template
+          # Keeps the note out of `git add .`: the propose job would reject a patch that holds it.
+          echo /blocked-note.md >> read/template/.git/info/exclude
 
       - name: Write the PRD
         timeout-minutes: 20
@@ -142,6 +153,43 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 3
+
+      # The note is untrusted and may be wrong: never print it. agent-blocked.yaml has it scanned before posting.
+      - name: Look for a blocked note
+        id: note
+        if: ${{ !cancelled() }}
+        run: |
+          note=read/template/blocked-note.md
+          if [ -f "$note" ] && [ ! -L "$note" ] && [ -s "$note" ]; then
+            echo "blocked=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !cancelled() && steps.note.outputs.blocked == 'true' }}
+        with:
+          name: blocked-note
+          path: read/template/blocked-note.md
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  drill:
+    if: github.ref == 'refs/heads/main' && inputs.drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    cache-mode: none
+    steps:
+      - name: Write a fixed note
+        run: echo "Drill, started by hand. No agent ran and nothing is blocked." > blocked-note.md
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: blocked-note
+          path: blocked-note.md
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
 
   propose:
     needs: agent

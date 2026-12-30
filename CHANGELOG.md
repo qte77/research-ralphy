@@ -21,6 +21,7 @@ The format is based on
 
 ### Added
 
+- `ralphy-weekly.yaml`: the agent can leave a `blocked-note.md`. The new `agent-blocked.yaml` then opens or updates one `agent-blocked` issue through the shared workflow in `qte77/.github`. The input `drill` tests the way from a note to an issue without an agent. It needs the label `agent-blocked` and the secret `PRIVATE_NAMES`, see `docs/configuration.md` (Refs qte77/qte77#218).
 - `config/loop-instruction.md`: the paths and commands that the loop may use when it works on the template.
 - `.github/dependabot.yml` entries for the `ralph` submodule (monthly) and for the CLI lockfile (weekly).
 - `CHANGELOG.md` in Keep a Changelog format (#25).
